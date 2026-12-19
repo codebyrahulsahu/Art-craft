@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>PhotoCraft Mobile</title>
+<style>
+:root{--bg:#14161a;--panel:#1e2127;--line:#3a404b;--tx:#eceff4;--mu:#aab2bf;--ac:#4fa3ff;--on:#0b1320}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:500 14px Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+button{font:inherit;color:inherit;cursor:pointer}
+header{height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;flex:none}
+header .t{flex:1;text-align:center;font-weight:600;font-size:15px}
+.b{min-width:44px;height:44px;border:0;border-radius:10px;background:transparent;padding:0 10px}
+.b:focus-visible,.chip:focus-visible,nav button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pri{background:var(--ac);color:var(--on);font-weight:600}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 16px}
+#cv{max-width:100%;max-height:100%;border-radius:10px;background:#000;touch-action:pan-y}
+#sheet{background:var(--panel);border-radius:20px 20px 0 0;padding:14px 16px 8px;flex:none}
+#sheet h2{margin:0 0 10px;font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.chip{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:transparent}
+.chip.on{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+label.s{display:block;margin-bottom:6px}
+label.s span{display:flex;justify-content:space-between}
+label.s span i{font-style:normal;color:var(--mu)}
+input[type=range]{width:100%;height:32px;accent-color:var(--ac)}
+input[type=text]{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);padding:0 12px;font:inherit;margin-bottom:8px}
+input[type=color]{width:44px;height:44px;border:0;background:none;padding:0}
+.hint{color:var(--mu);font-size:13px;margin:0 0 8px}
+nav{display:flex;justify-content:space-around;padding:4px 0 max(10px,env(safe-area-inset-bottom))}
+nav button{width:62px;height:58px;border:0;border-radius:12px;background:transparent;color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px}
+nav button.on{color:var(--ac)}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<button class="b" id="open" aria-label="Photo kholein">Open</button>
+<div class="t">PhotoCraft</div>
+<button class="b" id="undo" aria-label="Undo">Undo</button>
+<button class="b pri" id="exp">Export</button>
+<input type="file" id="file" accept="image/*" hidden>
+</header>
+<div id="stage"><canvas id="cv" aria-label="Photo canvas"></canvas></div>
+<div id="sheet"><div id="panel"></div>
+<nav id="nav"></nav></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),cv=$('#cv'),cx=cv.getContext('2d');
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+const TABS={crop:['Crop','<path d="M6 2v14h14M2 6h14v14"/>'],adjust:['Adjust','<path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>'],brush:['Brush','<path d="M3 21c3 0 5-1 6-4M9 17l9-9a2.1 2.1 0 0 0-3-3l-9 9"/>'],filters:['Filters','<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'],text:['Text','<path d="M5 6h14M12 6v13"/>']};
+const PRE={none:['Original',''],bw:['B&W','grayscale(1)'],warm:['Warm','sepia(.35) saturate(1.2)'],cool:['Cool','hue-rotate(-15deg) saturate(1.1)'],vintage:['Vintage','sepia(.6) contrast(.9) brightness(1.05)']};
+const ASP=[['Free',0],['1:1',1],['4:5',.8],['9:16',9/16],['16:9',16/9]];
+let S={b:0,c:0,s:0,p:'none',rot:0,asp:0,strokes:[],texts:[]},hist=[],tab='adjust',brush={color:'#ff5a5f',size:6},tx={t:'Hello',size:28,color:'#ffffff'},cur=null;
+function demo(){const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');const l=g.createLinearGradient(0,0,0,1350);l.addColorStop(0,'#2b3a67');l.addColorStop(.7,'#e8845a');l.addColorStop(1,'#f6c177');g.fillStyle=l;g.fillRect(0,0,1080,1350);g.fillStyle='#fff3c4';g.beginPath();g.arc(700,820,110,0,7);g.fill();g.fillStyle='#1f2a44';g.beginPath();g.ellipse(250,1350,700,450,0,Math.PI,0);g.fill();g.fillStyle='#2d3b5c';g.beginPath();g.ellipse(900,1350,650,330,0,Math.PI,0);g.fill();return c}
+let src=demo();
+const fstr=()=>`brightness(${1+S.b/100}) contrast(${1+S.c/100}) saturate(${1+S.s/100}) ${PRE[S.p][1]}`;
+function draw(){
+ const rw=S.rot%180?src.height:src.width,rh=S.rot%180?src.width:src.height;
+ let cw=rw,ch=rh;if(S.asp){if(rw/rh>S.asp)cw=rh*S.asp;else ch=rw/S.asp}
+ const k=Math.min(1,1600/Math.max(cw,ch));cv.width=Math.round(cw*k);cv.height=Math.round(ch*k);
+ cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(S.rot*Math.PI/180);cx.scale(k,k);cx.drawImage(src,-src.width/2,-src.height/2);cx.restore();
+ cx.lineCap=cx.lineJoin='round';
+ for(const st of S.strokes){cx.strokeStyle=st.c;cx.lineWidth=st.w*cv.width/360;cx.beginPath();st.p.forEach(([x,y],i)=>i?cx.lineTo(x*cv.width,y*cv.height):cx.moveTo(x*cv.width,y*cv.height));if(st.p.length==1)cx.lineTo(st.p[0][0]*cv.width+.1,st.p[0][1]*cv.height);cx.stroke()}
+ cx.textAlign='center';cx.textBaseline='middle';
+ for(const t of S.texts){cx.font=`700 ${t.z*cv.width/360}px Inter,system-ui,sans-serif`;cx.fillStyle=t.c;cx.fillText(t.t,t.x*cv.width,t.y*cv.height)}
+ cv.style.filter=fstr();cv.style.touchAction=tab=='brush'?'none':'pan-y';
+}
+const commit=()=>hist.push(JSON.stringify(S));
+function undo(){if(hist.length>1){hist.pop();S=JSON.parse(hist[hist.length-1]);panel();draw()}}
+function sl(k,l,min,max,v){return `<label class="s"><span>${l}<i>${v}</i></span><input type="range" data-k="${k}" min="${min}" max="${max}" value="${v}"></label>`}
+function panel(){
+ let h='';
+ if(tab=='crop')h=`<h2>Crop</h2><div class="row">${ASP.map(([n,a])=>`<button class="chip ${S.asp==a?'on':''}" data-a="${a}">${n}</button>`).join('')}</div><div class="row"><button class="chip" data-r="1">Rotate 90°</button></div>`;
+ if(tab=='adjust')h=`<h2>Adjust</h2>${sl('b','Brightness',-100,100,S.b)}${sl('c','Contrast',-100,100,S.c)}${sl('s','Saturation',-100,100,S.s)}<div class="row"><button class="chip" data-reset="1">Reset</button></div>`;
+ if(tab=='brush')h=`<h2>Brush</h2><p class="hint">Photo par ungli se banayein.</p>${sl('bs','Size',1,30,brush.size)}<div class="row"><input type="color" id="bc" value="${brush.color}" aria-label="Brush color"><button class="chip" data-clear="1">Clear strokes</button></div>`;
+ if(tab=='filters')h=`<h2>Filters</h2><div class="row">${Object.entries(PRE).map(([k,[n]])=>`<button class="chip ${S.p==k?'on':''}" data-p="${k}">${n}</button>`).join('')}</div>`;
+ if(tab=='text')h=`<h2>Text</h2><input type="text" id="tt" value="${esc(tx.t)}" aria-label="Text"><p class="hint">Add dabayein, phir photo par tap karke text ki jagah badlein.</p>${sl('ts','Size',12,80,tx.size)}<div class="row"><input type="color" id="tc" value="${tx.color}" aria-label="Text color"><button class="chip" data-addt="1">Add text</button><button class="chip" data-delt="1">Remove last</button></div>`;
+ $('#panel').innerHTML=h;
+ $('#nav').innerHTML=Object.entries(TABS).map(([k,[n,p]])=>`<button class="${k==tab?'on':''}" data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>${n}</button>`).join('');
+}
+document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
+ if(k){S[k]=+t.value;t.previousElementSibling.lastElementChild.textContent=t.value;draw()}
+ if(t.dataset.k=='bs'){}
+ if(t.id=='tt')tx.t=t.value;if(t.id=='tc')tx.color=t.value;if(t.id=='bc')brush.color=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k=='bs'||t.dataset.k=='ts')return;if(t.dataset.k)commit()});
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(k=='bs'){brush.size=+e.target.value;S.b=S.b}if(k=='ts')tx.size=+e.target.value});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.t){tab=d.t;panel();draw();return}
+ if(d.a!==undefined){S.asp=+d.a;commit();panel();draw()}
+ if(d.r){S.rot=(S.rot+90)%360;commit();draw()}
+ if(d.p){S.p=d.p;commit();panel();draw()}
+ if(d.reset){S.b=S.c=S.s=0;commit();panel();draw()}
+ if(d.clear){S.strokes=[];commit();draw()}
+ if(d.addt){S.texts.push({t:tx.t,x:.5,y:.5,z:tx.size,c:tx.color});commit();draw()}
+ if(d.delt){S.texts.pop();commit();draw()}});
+function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
+cv.addEventListener('pointerdown',e=>{const p=pos(e);
+ if(tab=='brush'){cur={c:brush.color,w:brush.size,p:[p]};S.strokes.push(cur);cv.setPointerCapture(e.pointerId);draw()}
+ if(tab=='text'&&S.texts.length){const t=S.texts[S.texts.length-1];t.x=p[0];t.y=p[1];commit();draw()}});
+cv.addEventListener('pointermove',e=>{if(cur){cur.p.push(pos(e));draw()}});
+const end=()=>{if(cur){cur=null;commit()}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+$('#undo').onclick=undo;
+$('#open').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{src=i;S={b:0,c:0,s:0,p:'none',rot:0,asp:0,strokes:[],texts:[]};hist=[];commit();panel();draw()};i.src=URL.createObjectURL(f)};
+$('#exp').onclick=()=>{const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const g=o.getContext('2d');g.filter=fstr();g.drawImage(cv,0,0);if(window.PhotoCraftAndroid&&typeof PhotoCraftAndroid.savePng==='function'){PhotoCraftAndroid.savePng(o.toDataURL('image/png').split(',')[1]);return}o.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photocraft.png';a.click()},'image/png')};
+commit();panel();draw();
+</script>
+<script>
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
