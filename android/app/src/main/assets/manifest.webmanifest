@@ -1,0 +1,14 @@
+{
+  "name": "PhotoCraft Mobile",
+  "short_name": "PhotoCraft",
+  "description": "A touch-first photo editor for Android.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14161a",
+  "theme_color": "#14161a",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
